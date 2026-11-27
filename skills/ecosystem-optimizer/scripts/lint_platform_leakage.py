@@ -27,7 +27,10 @@ FORBIDDEN_PATTERNS = {
         (r"\bUiEvent\b", "Android MVI UI Event interface found in backend instructions"),
         (r"\bUiEffect\b", "Android MVI UI Effect interface found in backend instructions"),
         (r"\bHiltViewModel\b", "Android Hilt dependency injection found in backend instructions"),
-        (r"\b@Composable\b", "Jetpack Compose decorator found in backend instructions"),
+        (r"@Composable|\bComposable\b", "Jetpack Compose UI term found in backend instructions"),
+        (r"\bCoroutineDispatcher\b|\bcoroutine dispatcher\b", "Kotlin CoroutineDispatcher reference found in backend instructions"),
+        (r"\bsealed hierarchy\b|\bsealed interface\b", "Kotlin sealed hierarchy pattern found in backend instructions"),
+        (r"impossible on Android", "Android requirement copy-paste leak found in backend instructions"),
         (r":app:assembleDevDebug", "Android Gradle assemble task found in backend instructions"),
         (r"\bktlint\b", "Android Kotlin linter referenced in backend instructions"),
         (r"\bCompose 4-Layer\b", "Android UI layering pattern found in backend instructions"),
@@ -65,6 +68,10 @@ UNIVERSAL_CROSS_PLATFORM_SKILLS = {
     "openspec",
     "atlassian-bridge",
     "ecosystem-optimizer",
+    "ecosystem-evolution",
+    "skill-creator",
+    "confluence-wiki-docs",
+    "performance-optimization-tips",
 }
 
 
@@ -149,11 +156,16 @@ def lint_platform_leakage(target_dir: Path, profile: Optional[str] = None) -> Di
                         all_violations.extend(lint_file_for_profile(f, p_name))
         effective_profile = "hub (packs audited)"
     else:
-        # Check AGENTS.md and skills
+        # Check AGENTS.md, conditional rules (.agents/rules/*.md), and skills
         files_to_check: List[Path] = []
         for cand in [target_dir / "AGENTS.md"]:
             if cand.is_file():
                 files_to_check.append(cand)
+
+        rules_dir = target_dir / ".agents" / "rules"
+        if rules_dir.is_dir():
+            for rule_md in sorted(rules_dir.glob("*.md")):
+                files_to_check.append(rule_md)
 
         skills_dirs = [target_dir / "skills", target_dir / ".agents" / "skills", target_dir / ".gemini" / "antigravity" / "skills"]
         for s_dir in skills_dirs:

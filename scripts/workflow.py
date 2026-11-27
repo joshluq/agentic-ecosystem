@@ -64,6 +64,24 @@ except ImportError:
 # 1. STAGE CONTEXT ISOLATION & MANIFEST (P1 / F4)
 # ==============================================================================
 
+PLATFORM_STAGE_SKILLS = {
+    "android": {
+        "architect": ["openspec", "atlassian-bridge", "android-staff-engineer-compose"],
+        "dev": ["android-staff-engineer-compose", "senior-debugging-engineer", "fix-bug", "performance-optimization-tips"],
+        "qa": ["android-testing", "android-quality", "android-device", "senior-debugging-engineer"],
+    },
+    "backend": {
+        "architect": ["openspec", "atlassian-bridge", "supabase-db-triage", "supabase-edge-functions"],
+        "dev": ["supabase-db-triage", "supabase-edge-functions", "senior-debugging-engineer", "fix-bug"],
+        "qa": ["supabase-db-triage", "senior-debugging-engineer", "performance-optimization-tips"],
+    },
+    "web": {
+        "architect": ["openspec", "atlassian-bridge", "web-lighthouse-seo", "legal-compliance-audit"],
+        "dev": ["web-lighthouse-seo", "legal-compliance-audit", "fix-bug"],
+        "qa": ["web-lighthouse-seo", "legal-compliance-audit"],
+    },
+}
+
 STAGE_CONTEXT_RULES = {
     "po": {
         "allowed_skills": ["openspec", "po-digital-experience-fintech", "atlassian-bridge", "idea-lab"],
@@ -73,21 +91,21 @@ STAGE_CONTEXT_RULES = {
         "description": "Formulate functional requirements, ACs in Given/When/Then, and NFRs without technical architecture or code."
     },
     "architect": {
-        "allowed_skills": ["openspec", "atlassian-bridge", "android-staff-engineer-compose", "supabase-edge-functions"],
+        "allowed_skills": PLATFORM_STAGE_SKILLS["android"]["architect"],
         "core_files": ["core/schemas/architect_to_dev_handoff.schema.json", "templates/adr-template.md", "templates/component-spec-template.md"],
         "max_context_tokens": 16000,
         "role_name": "Software Architect",
         "description": "Establish architecture ADR, component specs, immutable state models, and UDF contracts."
     },
     "dev": {
-        "allowed_skills": ["android-staff-engineer-compose", "senior-debugging-engineer", "fix-bug"],
+        "allowed_skills": PLATFORM_STAGE_SKILLS["android"]["dev"],
         "core_files": ["core/schemas/dev_to_qa_handoff.schema.json", "core/schemas/dev_to_architect_escalation.schema.json"],
         "max_context_tokens": 20000,
         "role_name": "Senior Developer",
         "description": "Implement production code and developer tests strictly satisfying architectural contract."
     },
     "qa": {
-        "allowed_skills": ["android-testing", "android-quality", "android-device", "senior-debugging-engineer"],
+        "allowed_skills": PLATFORM_STAGE_SKILLS["android"]["qa"],
         "core_files": ["core/schemas/qa_verdict_handoff.schema.json", "templates/qa-report-template.md"],
         "max_context_tokens": 24000,
         "role_name": "QA / Testing Engineer",
@@ -99,7 +117,10 @@ STAGE_CONTEXT_RULES = {
 def get_stage_context_manifest(stage: str, change_id: str, profile: str = "android") -> Dict[str, Any]:
     """Generates an isolated context manifest for a specific lifecycle role/stage.
     Prevents token bloat by whitelisting only the files, contracts, and skills necessary for that stage."""
-    rules = STAGE_CONTEXT_RULES.get(stage.lower(), STAGE_CONTEXT_RULES["dev"])
+    stage_key = stage.lower()
+    rules = STAGE_CONTEXT_RULES.get(stage_key, STAGE_CONTEXT_RULES["dev"])
+    profile_skills = PLATFORM_STAGE_SKILLS.get(profile.lower(), PLATFORM_STAGE_SKILLS["android"])
+    effective_skills = profile_skills.get(stage_key, rules["allowed_skills"])
     change_dir = CHANGES_DIR / change_id
 
     input_files: List[str] = [f for f in rules["core_files"] if (ROOT_DIR / f).is_file()]
@@ -137,7 +158,7 @@ def get_stage_context_manifest(stage: str, change_id: str, profile: str = "andro
         "change_id": change_id,
         "profile": profile,
         "max_context_tokens": rules["max_context_tokens"],
-        "allowed_skills": rules["allowed_skills"],
+        "allowed_skills": effective_skills,
         "allowed_input_files": [f for f in input_files if (ROOT_DIR / f).is_file() or (ROOT_DIR / f).is_dir() or str(change_id) in f],
         "output_format": "Return ONLY the target artifact path and a human summary of <= 200 tokens."
     }
@@ -189,7 +210,9 @@ def get_model_routing_for_stage(stage: str) -> Dict[str, Any]:
     return {
         "role_key": role_key,
         "tier": tier,
-        "preferred_models": role_info.get("preferred_models", ["claude-3-7-sonnet"]),
+        "agy_model_tier": role_info.get("agy_model_tier", "flash"),
+        "subagent_type": role_info.get("subagent_type", "self"),
+        "preferred_models": role_info.get("preferred_models", ["gemini-4-pro"]),
         "reasoning_effort": role_info.get("reasoning_effort", "medium"),
         "pricing": pricing
     }
@@ -219,7 +242,7 @@ def calculate_finops_cost(
 def build_default_telemetry(stage: str) -> Dict[str, Any]:
     """Builds a schema-valid telemetry object based on stage and models routing."""
     routing = get_model_routing_for_stage(stage)
-    model = routing["preferred_models"][0] if routing["preferred_models"] else "claude-3-7-sonnet"
+    model = routing["preferred_models"][0] if routing["preferred_models"] else "gemini-4-pro"
     tier = routing["tier"]
 
     token_defaults = {

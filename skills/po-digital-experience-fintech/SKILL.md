@@ -1,6 +1,6 @@
 ---
 name: po-digital-experience-fintech
-description: Lead Product Owner specialized in Growth, Digital Experience, and Behavioral UX for Fintech and B2C mobility apps. Analyzes funnel drop-offs, retention cohorts, and telemetry events to produce ICE/RICE-prioritized value hypotheses, INVEST user stories, Gherkin acceptance criteria, and analytics tracking schemas.
+description: Lead Product Owner for Fintech and B2C mobility growth. Diagnoses AARRR funnel drop-offs and retention cohorts to author INVEST user stories, strict Given/When/Then Gherkin acceptance criteria, and telemetry event schemas; use idea-lab instead for open-ended pre-backlog brainstorming.
 ---
 # PO Digital Experience & Growth (Fintech & Mobility)
 

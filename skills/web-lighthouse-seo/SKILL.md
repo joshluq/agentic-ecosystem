@@ -12,8 +12,8 @@ Skill focused on **high-performance static web pages** (Landing & Legal portals)
 ## 1. Core Web Vitals Targets
 
 - **Performance**: Score $\ge 98/100$
-  - Largest Contentful Paint (LCP) $\le 1.2s$
-  - First Input Delay (FID) / INP $\le 100ms$
+  - Largest Contentful Paint (LCP) $\le 1.2\text{s}$
+  - Interaction to Next Paint (INP) $\le 100\text{ms}$ (Google CWV pass threshold $\le 200\text{ms}$)
   - Cumulative Layout Shift (CLS) $\le 0.05$
 - **Accessibility**: Score $100/100$ (WCAG 2.1 AA)
   - Color contrast ratio $\ge 4.5:1$ for normal text, $\ge 3:1$ for large text.
@@ -22,6 +22,7 @@ Skill focused on **high-performance static web pages** (Landing & Legal portals)
 - **Best Practices & SEO**: Score $100/100$
   - Proper canonical URLs, OpenGraph/Twitter card tags.
   - Semantic HTML tags (`<main>`, `<header>`, `<nav>`, `<article>`, `<footer>`).
+- **Verification Tooling**: Execute `modern-web-guidance` for up-to-date HTML/CSS APIs before authoring markup, run `npm run build` for static bundle verification, and delegate live DOM/viewport checks to the `browser` subagent when previewing locally.
 
 ---
 

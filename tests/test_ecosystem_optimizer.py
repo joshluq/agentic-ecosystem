@@ -75,6 +75,13 @@ class TestContextBudgetAuditor(unittest.TestCase):
             res_huge = analyze_file(huge_file, "skill_md")
             self.assertEqual(res_huge["status"], "FAIL")
 
+            # Verify Antigravity 24,000-byte per-file rule limit triggers FAIL even if word count is low
+            over_24kb_rule = tmp_path / "AGENTS.md"
+            over_24kb_rule.write_text(("x" * 80 + "\n") * 310, encoding="utf-8")  # ~25,110 bytes, only 310 words
+            res_24kb = analyze_file(over_24kb_rule, "agents_md")
+            self.assertEqual(res_24kb["status"], "FAIL")
+            self.assertIn("24KB", res_24kb["message"])
+
     def test_audit_context_budget_on_project(self):
         report = audit_context_budget(PROJECT_ROOT)
         self.assertIn("overall_status", report)
@@ -278,6 +285,61 @@ class TestContextPruningAuditor(unittest.TestCase):
         self.assertIn("status", report)
         self.assertIn(report["status"], ["PASS", "WARN"])
         self.assertGreater(report["files_analyzed"], 0)
+
+
+class TestLifecycleHooks(unittest.TestCase):
+    def test_pre_tool_hook_blocks_invalid_handoff_and_allows_valid(self):
+        import importlib.util
+
+        hook_path = PROJECT_ROOT / "scripts" / "hooks" / "pre_tool_hook.py"
+        spec = importlib.util.spec_from_file_location("pre_tool_hook", str(hook_path))
+        mod = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(mod)
+
+        # 1. Non-handoff file is allowed immediately
+        res_other = mod.validate_handoff_write(
+            "write_file",
+            {"Path": str(PROJECT_ROOT / "docs" / "notes.md"), "Content": "hello"},
+            PROJECT_ROOT,
+        )
+        self.assertEqual(res_other["decision"], "allow")
+
+        # 2. Invalid JSON in handoffs/ is denied
+        res_bad_json = mod.validate_handoff_write(
+            "write_file",
+            {"Path": str(PROJECT_ROOT / "handoffs" / "po_to_architect_FEAT-1.json"), "Content": "{bad json"},
+            PROJECT_ROOT,
+        )
+        self.assertEqual(res_bad_json["decision"], "deny")
+
+        # 3. Valid JSON violating Draft-07 schema is denied
+        res_bad_schema = mod.validate_handoff_write(
+            "write_file",
+            {"Path": str(PROJECT_ROOT / "handoffs" / "po_to_architect_FEAT-1.json"), "Content": '{"feature_id": "FEAT-1"}'},
+            PROJECT_ROOT,
+        )
+        self.assertEqual(res_bad_schema["decision"], "deny")
+        self.assertIn("Draft-07", res_bad_schema["reason"])
+
+        # 4. Valid walkthrough fixture handoff is allowed
+        valid_fixture = (PROJECT_ROOT / "tests" / "fixtures" / "walkthrough" / "handoffs" / "po_to_architect_FEAT-001.json").read_text(encoding="utf-8")
+        res_valid = mod.validate_handoff_write(
+            "write_file",
+            {"Path": str(PROJECT_ROOT / "handoffs" / "po_to_architect_FEAT-001.json"), "Content": valid_fixture},
+            PROJECT_ROOT,
+        )
+        self.assertEqual(res_valid["decision"], "allow")
+
+    def test_hooks_json_relative_paths_resolve_from_dot_agents(self):
+        hooks_cfg = json.loads((PROJECT_ROOT / ".agents" / "hooks.json").read_text(encoding="utf-8"))
+        hooks_cwd = PROJECT_ROOT / ".agents"
+        session_cmd = hooks_cfg["ecosystem-health-gate"]["SessionStart"][0]["command"]
+        pre_cmd = hooks_cfg["handoff-validator-gate"]["PreToolUse"][0]["hooks"][0]["command"]
+
+        session_rel = session_cmd.split()[-1]
+        pre_rel = pre_cmd.split()[-1]
+        self.assertTrue((hooks_cwd / session_rel).resolve().is_file())
+        self.assertTrue((hooks_cwd / pre_rel).resolve().is_file())
 
 
 if __name__ == "__main__":

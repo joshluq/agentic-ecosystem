@@ -457,18 +457,26 @@ Acceptance Criteria:
             backend_target.mkdir()
             self.install_to_project.install_ecosystem(backend_target, profile="backend", mode="both")
 
-            skills_installed = [p.name for p in (backend_target / ".gemini" / "antigravity" / "skills").iterdir() if p.is_dir()]
-            self.assertIn("supabase-db-triage", skills_installed)
-            self.assertIn("supabase-edge-functions", skills_installed)
-            self.assertIn("openspec", skills_installed)
-            self.assertIn("atlassian-bridge", skills_installed)
-            self.assertNotIn("android-staff-engineer-compose", skills_installed)
-            self.assertNotIn("legal-compliance-audit", skills_installed)
-
-            # Verify official .agents/skills Antigravity directory
+            # Verify official .agents/skills Antigravity directory (and legacy path omitted)
             agents_skills_installed = [p.name for p in (backend_target / ".agents" / "skills").iterdir() if p.is_dir()]
             self.assertIn("supabase-db-triage", agents_skills_installed)
             self.assertIn("supabase-edge-functions", agents_skills_installed)
+            self.assertIn("openspec", agents_skills_installed)
+            self.assertIn("atlassian-bridge", agents_skills_installed)
+            self.assertNotIn("android-staff-engineer-compose", agents_skills_installed)
+            self.assertNotIn("legal-compliance-audit", agents_skills_installed)
+            self.assertFalse((backend_target / ".gemini" / "antigravity" / "skills").exists())
+            self.assertTrue((backend_target / ".agents" / "rules" / "hono-supabase-rls.md").is_file())
+            self.assertTrue((backend_target / ".agents" / "hooks.json").is_file())
+
+            # Verify least-privilege subagents propagated per pack (no cross-pack agent leakage)
+            backend_subagents = [p.stem for p in (backend_target / ".agents" / "agents").glob("*.md")]
+            self.assertIn("product-owner", backend_subagents)
+            self.assertIn("backend-architect", backend_subagents)
+            self.assertIn("senior-backend-developer", backend_subagents)
+            self.assertIn("supabase-devops-specialist", backend_subagents)
+            self.assertNotIn("senior-android-developer", backend_subagents)
+            self.assertNotIn("senior-web-developer", backend_subagents)
 
             # Verify profile config
             config_ex = backend_target / ".atlassian_config.json.example"
@@ -499,16 +507,14 @@ Acceptance Criteria:
             web_target.mkdir()
             self.install_to_project.install_ecosystem(web_target, profile="web", mode="both")
 
-            web_skills = [p.name for p in (web_target / ".gemini" / "antigravity" / "skills").iterdir() if p.is_dir()]
-            self.assertIn("legal-compliance-audit", web_skills)
-            self.assertIn("web-lighthouse-seo", web_skills)
-            self.assertNotIn("supabase-db-triage", web_skills)
-            self.assertNotIn("android-device", web_skills)
-
-            # Verify official .agents/skills Antigravity directory
+            # Verify official .agents/skills Antigravity directory (and conditional web rule)
             web_agents_skills = [p.name for p in (web_target / ".agents" / "skills").iterdir() if p.is_dir()]
             self.assertIn("legal-compliance-audit", web_agents_skills)
             self.assertIn("web-lighthouse-seo", web_agents_skills)
+            self.assertNotIn("supabase-db-triage", web_agents_skills)
+            self.assertNotIn("android-device", web_agents_skills)
+            self.assertFalse((web_target / ".gemini" / "antigravity" / "skills").exists())
+            self.assertTrue((web_target / ".agents" / "rules" / "astro-wcag.md").is_file())
 
             web_agents = (web_target / "AGENTS.md").read_text(encoding="utf-8")
             self.assertIn("Web Software Architect", web_agents)
@@ -613,6 +619,14 @@ Acceptance Criteria:
             self.assertEqual(manifest_po["stage"], "po")
             self.assertIn("openspec", manifest_po["allowed_skills"])
             self.assertLessEqual(manifest_po["max_context_tokens"], 12000)
+
+            manifest_backend_dev = self.workflow.get_stage_context_manifest("dev", change_id, profile="backend")
+            self.assertIn("supabase-db-triage", manifest_backend_dev["allowed_skills"])
+            self.assertNotIn("android-staff-engineer-compose", manifest_backend_dev["allowed_skills"])
+
+            manifest_web_qa = self.workflow.get_stage_context_manifest("qa", change_id, profile="web")
+            self.assertIn("web-lighthouse-seo", manifest_web_qa["allowed_skills"])
+            self.assertNotIn("android-testing", manifest_web_qa["allowed_skills"])
 
             prompt_qa = self.workflow.generate_subagent_dispatch_prompt("qa", change_id, profile="android")
             self.assertIn("[ROLE: QA / Testing Engineer]", prompt_qa)
@@ -740,16 +754,23 @@ Acceptance Criteria:
                 f.unlink(missing_ok=True)
 
     def test_model_routing_and_finops(self):
-        """Tests model routing matrix, FinOps cost computation, and telemetry derivation."""
+        """Tests Gemini 4 model routing matrix, native Antigravity tiers, and FinOps telemetry."""
         # 1. Routing check
         routing_po = self.workflow.get_model_routing_for_stage("po")
         self.assertEqual(routing_po["role_key"], "product_owner")
         self.assertEqual(routing_po["tier"], "frontier_reasoning")
-        self.assertIn("claude-3-7-sonnet", routing_po["preferred_models"])
+        self.assertEqual(routing_po["agy_model_tier"], "pro")
+        self.assertEqual(routing_po["subagent_type"], "product-owner")
+        self.assertIn("gemini-4-pro", routing_po["preferred_models"])
 
         routing_dev = self.workflow.get_model_routing_for_stage("dev")
         self.assertEqual(routing_dev["role_key"], "senior_developer")
         self.assertEqual(routing_dev["tier"], "frontier_coding")
+        self.assertEqual(routing_dev["agy_model_tier"], "flash")
+        self.assertIn("gemini-4-flash", routing_dev["preferred_models"])
+
+        routing_worker = self.workflow.get_model_routing_for_stage("worker")
+        self.assertEqual(routing_worker["agy_model_tier"], "flash_lite")
 
         # 2. Cost calculation check
         cost = self.workflow.calculate_finops_cost(
@@ -767,6 +788,59 @@ Acceptance Criteria:
         self.assertIn("output_tokens", telem)
         self.assertIn("estimated_cost_usd", telem)
         self.assertGreater(telem["estimated_cost_usd"], 0.0)
+
+    def test_declarative_subagents_and_run_workflow_scripts(self):
+        """Validates all 13 declarative subagents (.md) and top-level await run_workflow scripts."""
+        import ast
+        import re
+
+        stage1_no_shell_agents = {
+            "product-owner",
+            "solutions-architect",
+            "mobile-architect",
+            "backend-architect",
+            "web-architect",
+        }
+
+        agent_dirs = [
+            PROJECT_ROOT / ".agents" / "agents",
+            PROJECT_ROOT / "packs" / "android" / "agents",
+            PROJECT_ROOT / "packs" / "backend" / "agents",
+            PROJECT_ROOT / "packs" / "web" / "agents",
+        ]
+        found_agents = []
+        for a_dir in agent_dirs:
+            self.assertTrue(a_dir.is_dir(), f"Missing agents directory: {a_dir}")
+            for md_file in sorted(a_dir.glob("*.md")):
+                text = md_file.read_text(encoding="utf-8")
+                m = re.match(r"^---\r?\n(.*?)\r?\n---", text, re.DOTALL)
+                self.assertIsNotNone(m, f"Missing YAML frontmatter in {md_file}")
+                fm = m.group(1)
+                self.assertIn(f"name: {md_file.stem}", fm)
+                self.assertIn("subagent: true", fm)
+                self.assertIn("mainAgent: false", fm)
+                tools_match = re.search(r"^tools:\s*\[(.*?)\]", fm, re.MULTILINE)
+                self.assertIsNotNone(tools_match, f"Missing explicit tools list in {md_file}")
+                tools_list = [t.strip() for t in tools_match.group(1).split(",") if t.strip()]
+                if md_file.stem in stage1_no_shell_agents:
+                    self.assertNotIn(
+                        "run_command",
+                        tools_list,
+                        f"Stage 1 subagent '{md_file.stem}' must not grant 'run_command' (Zero Ghost Code rule)",
+                    )
+                found_agents.append(md_file.stem)
+
+        self.assertEqual(len(found_agents), 13)
+
+        # Validate executable Antigravity run_workflow Python scripts (top-level await)
+        wf_dir = PROJECT_ROOT / "scripts" / "workflows"
+        expected_wfs = ["sdd_stage1_plan.py", "sdd_stage2_build_qa.py", "parallel_skill_audit.py"]
+        for wf_name in expected_wfs:
+            wf_path = wf_dir / wf_name
+            self.assertTrue(wf_path.is_file(), f"Missing workflow script: {wf_path}")
+            src = wf_path.read_text(encoding="utf-8")
+            code_obj = compile(src, str(wf_path), "exec", flags=ast.PyCF_ALLOW_TOP_LEVEL_AWAIT)
+            self.assertIsNotNone(code_obj)
 
 
 if __name__ == "__main__":

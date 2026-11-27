@@ -1,22 +1,20 @@
 # Ecosystem Health & Optimization Report
 
-**Generated**: `2026-09-30T15:36:29.042372+00:00`  
+**Generated**: `2026-11-26T10:36:25.394405+00:00`  
 **Target**: `C:\Users\josh_\.gemini\antigravity\scratch\agentic_ecosystem`  
-**Profile**: `hub (profiles audited)`  
-**Overall Status**: 🟡 **WARN**
+**Profile**: `hub (packs audited)`  
+**Overall Status**: 🟢 **PASS**
 
 ---
 
 ## 1. Context Budget & Token Footprint
-- **Status**: `WARN`
-- **Files Analyzed**: 21
-- **Total Words**: 21,571
-- **Estimated Token Footprint**: ~38,719 tokens
+- **Status**: `PASS`
+- **Files Analyzed**: 41
+- **Total Words**: 17,909
+- **Estimated Token Footprint**: ~32,168 tokens
 
 ### Recommendations:
-- Notice: 'AGENTS.md' has 3815 words. Consider trimming conversational filler.
-- Notice: 'AGENTS.md' has 3937 words. Consider trimming conversational filler.
-- Notice: 'SKILL.md' has 1414 words. Consider trimming conversational filler.
+- All instructions adhere strictly to Antigravity's 24KB cap and lean token budget.
 
 ---
 
@@ -36,11 +34,11 @@
 ---
 
 ## 4. Context Pruning & Redundancy Audit
-- **Status**: `WARN`
+- **Status**: `PASS`
 - **Zero-Signal Platitudes**: 0
-- **Cross-File Redundancies**: 90
+- **Cross-File Redundancies**: 0
 - **Rule Contradictions**: 0
-- **Prunable Tokens**: ~1,574 tokens
+- **Prunable Tokens**: ~0 tokens
 
 ---
 
@@ -49,3 +47,4 @@
 | :--- | :--- | :--- | :--- | :--- |
 | `KmSafe` | **IN_SYNC** | 10 | 0 | 0 |
 | `kilomenos` | **IN_SYNC** | 10 | 0 | 0 |
+| `kilomenos-static` | **IN_SYNC** | 10 | 0 | 0 |

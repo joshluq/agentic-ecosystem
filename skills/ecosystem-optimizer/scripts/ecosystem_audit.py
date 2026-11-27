@@ -47,11 +47,14 @@ except ImportError:
 
 
 def audit_schemas(target_dir: Path) -> Dict[str, Any]:
-    """Validates that all JSON schemas in target_dir/schemas compile and are valid Draft-07."""
-    schemas_dir = target_dir / "schemas"
-    if not schemas_dir.is_dir():
-        # Fallback to repo root schemas if target has none
-        schemas_dir = REPO_ROOT / "schemas"
+    """Validates that all JSON schemas in target_dir/(core/)schemas compile and are valid Draft-07."""
+    candidates = [
+        target_dir / "core" / "schemas",
+        target_dir / "schemas",
+        REPO_ROOT / "core" / "schemas",
+        REPO_ROOT / "schemas",
+    ]
+    schemas_dir = next((c for c in candidates if c.is_dir()), REPO_ROOT / "schemas")
 
     results = []
     if schemas_dir.is_dir():
@@ -100,12 +103,15 @@ def run_full_ecosystem_audit(target_dir: Path, profile: str = "auto", check_spok
 
     # 5. Spoke sync (if run on hub)
     spokes_results = []
-    is_hub = (target_dir / "profiles").is_dir()
+    is_hub = (target_dir / "packs").is_dir() or (target_dir / "profiles").is_dir()
     if is_hub and check_spokes:
         spokes = find_known_spokes(target_dir)
         for s in spokes:
-            if s.is_dir():
-                spokes_results.append(check_spoke_sync(target_dir, s))
+            try:
+                if s.is_dir():
+                    spokes_results.append(check_spoke_sync(target_dir, s))
+            except OSError:
+                continue
 
     # Determine master verdict
     critical_failures = (
@@ -118,7 +124,7 @@ def run_full_ecosystem_audit(target_dir: Path, profile: str = "auto", check_spok
     warnings = (
         budget_result["overall_status"] == "WARN" or
         pruning_result["status"] == "WARN" or
-        any(s["overall_status"] != "IN_SYNC" for s in spokes_results)
+        any(s["overall_status"] not in ("IN_SYNC", "SANDBOX_RESTRICTED") for s in spokes_results)
     )
 
     overall_status = "FAIL" if critical_failures else ("WARN" if warnings else "PASS")

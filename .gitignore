@@ -7,6 +7,11 @@ __pycache__/
 # Multi-agent session scratch traces
 .agents/*
 !.agents/hooks.json
+!.agents/skills.json
+!.agents/rules/
+!.agents/rules/**
+!.agents/agents/
+!.agents/agents/**
 
 # IDEs and Editors
 .idea/

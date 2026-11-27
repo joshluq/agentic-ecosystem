@@ -22,7 +22,7 @@ This skill executes the **rigorous specification, design, and implementation pip
 
 ## Step-by-Step Execution Protocol (Unified 2-Phase Orchestrator)
 
-The lifecycle is driven by the unified orchestrator `scripts/workflow.py`, which enforces OpenSpec as the Single Source of Truth (SSOT) and eliminates documentation duplication:
+The lifecycle is driven by the unified orchestrator `scripts/workflow.py` (CLI) or Antigravity's dynamic `run_workflow` pipelines (`scripts/workflows/sdd_stage1_plan.py` and `scripts/workflows/sdd_stage2_build_qa.py`), enforcing OpenSpec as the Single Source of Truth (SSOT):
 
 ### Phase 1: Planning, Scaffolding & Jira Refinement (PO & Architecture)
 Initiated via user command (e.g. `"Refina <ticket>"` or `python scripts/workflow.py plan <TICKET_KEY>`):

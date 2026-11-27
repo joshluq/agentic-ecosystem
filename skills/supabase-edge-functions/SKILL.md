@@ -1,113 +1,92 @@
 ---
 name: supabase-edge-functions
-description: Scaffolds, tests, and validates serverless Edge Functions built with TypeScript and Deno on Supabase. Handles webhook processing, background tasks, and secure API integrations.
+description: Scaffolds, tests, and validates serverless Supabase Edge Functions on Deno 2 / Hono v4 with native Deno.serve, JSR imports, JWT tenant auth, and domain service delegation.
 ---
 
-# Supabase Edge Functions (TypeScript / Deno)
+# Supabase Edge Functions (Deno & Hono v4)
 
-Skill for engineering high-performance serverless **Edge Functions** on Supabase running on the **Deno** runtime.
-
----
-
-## 1. Edge Function Design Architecture
-
-- **Runtime**: Deno with modern TypeScript.
-- **Location**: `supabase/functions/<function-name>/index.ts`.
-- **CORS Handling**: Universal preflight handling via `serveWithOptions` or custom headers.
-- **Authentication**: JWT verification via Supabase Client (`@supabase/supabase-js`).
+Standards for engineering secure, low-latency **Supabase Edge Functions** on the modern **Deno** runtime (`Deno.serve` + `jsr:` imports), maintaining strict route parity with `src/index.ts`.
 
 ---
 
-## 2. Standard Edge Function Template
+## 1. Architecture & Runtime Invariants
+
+- **Native Entrypoint**: Always use built-in `Deno.serve(...)` and `jsr:@supabase/supabase-js@2` (never legacy `deno.land/std/http/server.ts` or unpinned `esm.sh` URLs).
+- **Hono v4 Router Parity**: Expose versioned API routes (`/v1/...`) in `supabase/functions/api/index.ts` mirroring `src/index.ts`.
+- **Thin Handlers, Isolated Services**: Never embed business formulas or raw multi-step SQL mutations inside HTTP handlers; delegate to typed domain services (`src/services/*Service.ts`).
+- **Tenant-Scoped Auth**: Forward the caller's `Authorization` bearer JWT into `createClient` so PostgreSQL Row Level Security (`auth.uid() = user_id`) enforces tenant isolation automatically.
+
+---
+
+## 2. Canonical Edge Function Router (`supabase/functions/api/index.ts`)
 
 ```typescript
-// supabase/functions/calculate-renting-penalty/index.ts
-import { serve } from "https://deno.land/std@0.168.0/http/server.ts";
-import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
+import { Hono } from "jsr:@hono/hono@^4";
+import { cors } from "jsr:@hono/hono@^4/cors";
+import { createClient } from "jsr:@supabase/supabase-js@2";
 
-const corsHeaders = {
-  "Access-Control-Allow-Origin": "*",
-  "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type",
-};
+const app = new Hono().basePath("/api");
 
-serve(async (req) => {
-  if (req.method === "OPTIONS") {
-    return new Response("ok", { headers: corsHeaders });
+app.use(
+  "*",
+  cors({
+    origin: "*",
+    allowHeaders: ["authorization", "x-client-info", "apikey", "content-type"],
+    allowMethods: ["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"],
+  }),
+);
+
+app.post("/v1/contracts/:id/penalty-preview", async (c) => {
+  const authHeader = c.req.header("Authorization");
+  if (!authHeader) {
+    return c.json({ error: "UNAUTHORIZED", message: "Missing Authorization header" }, 401);
   }
 
-  try {
-    const authHeader = req.headers.get("Authorization");
-    if (!authHeader) {
-      return new Response(JSON.stringify({ error: "Missing Authorization header" }), {
-        status: 401,
-        headers: { ...corsHeaders, "Content-Type": "application/json" },
-      });
-    }
+  const supabase = createClient(
+    Deno.env.get("SUPABASE_URL") ?? "",
+    Deno.env.get("SUPABASE_ANON_KEY") ?? "",
+    { global: { headers: { Authorization: authHeader } } },
+  );
 
-    const supabaseClient = createClient(
-      Deno.env.get("SUPABASE_URL") ?? "",
-      Deno.env.get("SUPABASE_ANON_KEY") ?? "",
-      { global: { headers: { Authorization: authHeader } } }
-    );
-
-    // Get current authenticated user
-    const { data: { user }, error: userError } = await supabaseClient.auth.getUser();
-    if (userError || !user) {
-      return new Response(JSON.stringify({ error: "Unauthorized" }), {
-        status: 401,
-        headers: { ...corsHeaders, "Content-Type": "application/json" },
-      });
-    }
-
-    const { contractId, currentKm } = await req.json();
-
-    // Query contract bounded by user
-    const { data: contract, error: dbError } = await supabaseClient
-      .from("vehicle_contracts")
-      .select("*")
-      .eq("id", contractId)
-      .eq("user_id", user.id)
-      .single();
-
-    if (dbError || !contract) {
-      return new Response(JSON.stringify({ error: "Contract not found" }), {
-        status: 404,
-        headers: { ...corsHeaders, "Content-Type": "application/json" },
-      });
-    }
-
-    const excessKm = Math.max(0, currentKm - contract.max_kilometers);
-    const penaltyPerKm = 0.12; // 0.12 EUR per excess km
-    const penaltyTotal = excessKm * penaltyPerKm;
-
-    return new Response(
-      JSON.stringify({
-        excessKilometers: excessKm,
-        penaltyAmount: penaltyTotal,
-        currency: "EUR",
-      }),
-      {
-        status: 200,
-        headers: { ...corsHeaders, "Content-Type": "application/json" },
-      }
-    );
-  } catch (err) {
-    return new Response(JSON.stringify({ error: err.message }), {
-      status: 500,
-      headers: { ...corsHeaders, "Content-Type": "application/json" },
-    });
+  const { data: { user }, error: authError } = await supabase.auth.getUser();
+  if (authError || !user) {
+    return c.json({ error: "UNAUTHORIZED", message: "Invalid or expired JWT" }, 401);
   }
+
+  const contractId = c.req.param("id");
+  const { currentKm } = await c.req.json<{ currentKm: number }>();
+
+  // RLS guarantees tenant isolation (auth.uid() = user_id)
+  const { data: contract, error: dbError } = await supabase
+    .from("vehicle_contracts")
+    .select("id, max_kilometers, penalty_per_km_eur")
+    .eq("id", contractId)
+    .eq("user_id", user.id)
+    .maybeSingle();
+
+  if (dbError || !contract) {
+    return c.json({ error: "NOT_FOUND", message: "Contract not found" }, 404);
+  }
+
+  const excessKilometers = Math.max(0, currentKm - contract.max_kilometers);
+  const penaltyAmount = Number((excessKilometers * contract.penalty_per_km_eur).toFixed(2));
+
+  return c.json({ excessKilometers, penaltyAmount, currency: "EUR" }, 200);
 });
+
+Deno.serve(app.fetch);
 ```
 
 ---
 
-## 3. Testing & Validation Commands
+## 3. Local Verification & Deployment
 
 ```bash
-# Local testing with Supabase CLI
-supabase functions serve calculate-renting-penalty --no-verify-jwt
+# Type-check Edge Function with Deno and serve locally
+deno check supabase/functions/api/index.ts
+npx supabase functions serve api --no-verify-jwt
 
-# Deploy to Supabase Cloud
-supabase functions deploy calculate-renting-penalty
+# Deploy via automated release specialist (preferred) or Supabase CLI
+python scripts/supabase_deployer.py --env development --audit-only
+npx supabase functions deploy api --no-verify-jwt
 ```

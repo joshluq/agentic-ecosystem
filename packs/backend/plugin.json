@@ -1,5 +1,11 @@
 {
   "name": "ecosystem-pack-backend",
-  "version": "2.1.0",
-  "description": "Backend discipline pack for Antigravity: Supabase, PostgreSQL RLS, Edge Functions, Deno, and API security governance."
+  "displayName": "Agentic Ecosystem — Backend Pack",
+  "version": "3.0.0",
+  "description": "Backend discipline pack for Antigravity: Hono v4, Supabase PostgreSQL RLS, native Deno.serve Edge Functions, and 3-stage release governance.",
+  "suggestedPrompts": [
+    "Refina KILOMENOS-12 definiendo migración transaccional con políticas RLS",
+    "Audita que todas las migraciones SQL cumplan aislamiento auth.uid() = user_id",
+    "Verifica la paridad de rutas entre src/index.ts y supabase/functions/api/index.ts"
+  ]
 }

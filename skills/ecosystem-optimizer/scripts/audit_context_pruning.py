@@ -140,13 +140,6 @@ def scan_file_for_platitudes(file_path: Path) -> List[Dict[str, Any]]:
     return findings
 
 
-def extract_directives(file_path: Path) -> List[Dict[str, Any]]:
-    """Extracts numbered or bulleted directives from markdown."""
-    directives = []
-    lines = file_path.read_text(encoding="utf-8", errors="replace").splitlines()
-
-    for idx, line in enumerate(lines, start=1):
-        stripped = line.strip()
 def is_negative_constraint(line: str) -> bool:
     """Checks if a directive is explicitly forbidding or restricting an action."""
     neg_words = [
@@ -302,8 +295,10 @@ def audit_context_pruning(target_dir: Path) -> Dict[str, Any]:
             target_dir / name,
             target_dir / "packs" / "android" / name,
             target_dir / "packs" / "backend" / name,
+            target_dir / "packs" / "web" / name,
             target_dir / "profiles" / "android" / name,
-            target_dir / "profiles" / "backend" / name
+            target_dir / "profiles" / "backend" / name,
+            target_dir / "profiles" / "web" / name,
         ]:
             if candidate.is_file() and candidate not in instruction_files:
                 instruction_files.append(candidate)

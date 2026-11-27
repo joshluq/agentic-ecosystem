@@ -1,6 +1,6 @@
 ---
 name: openspec
-description: Manages living specifications, delta changes, and SDD lifecycles according to the OpenSpec standard. Automates propose, apply, and archive workflows across Android multi-agent architectures.
+description: Manages living specifications, delta changes, and SDD lifecycles according to the OpenSpec standard. Automates propose, validate, and archive workflows across Android, Backend, and Web multi-agent architectures.
 ---
 
 # OpenSpec - Living Specifications & Delta Lifecycle
@@ -33,7 +33,7 @@ This skill integrates the **OpenSpec** (`openspec.dev`) standard into the **Agen
 
 ## 2. Available Commands & Tooling
 
-The skill is backed by the CLI tool [`scripts/openspec_cli.py`](file:///C:/Users/josh_/.gemini/antigravity/scratch/agentic_ecosystem/scripts/openspec_cli.py):
+The skill is backed by the CLI tool `scripts/openspec_cli.py`:
 
 ### 2.1 Propose a New Change:
 ```bash
@@ -61,8 +61,8 @@ python scripts/openspec_cli.py list
 
 | OpenSpec Phase | Responsible Role | Key Artifacts & Actions |
 | :--- | :--- | :--- |
-| **Phase 1: Propose** | **Product Owner** (`/po-digital-experience-fintech`) | Creates `proposal.md` and delta specs with Given/When/Then acceptance criteria. |
-| **Phase 1: Architecture** | **Software Architect** (`AGENTS.md`) | Authors `design.md` detailing MVI State, UI Actions, and UseCases. |
-| **Phase 2: Apply** | **Staff Android Dev** (`/android-staff-engineer-compose`) | Implements UseCases, ViewModels, and 4-Layer Compose Screens. Ticks items in `tasks.md`. |
-| **Phase 2: Quality Gate** | **QA Engineer** (`/android-testing` & `/android-quality`) | Runs Compose UI tests, Turbine state checks, and asserts 0 defects. |
-| **Phase 3: Archive** | **Test Harness** (`verify_ecosystem.py`) | Verifies that all gates pass, merges delta specs into living specs, and archives the change. |
+| **Phase 1: Propose** | **Product Owner** (`/po-digital-experience-fintech`) | Creates `proposal.md` and delta specs with Given/When/Then acceptance criteria (`AC-xx`) and business rules (`BR-xx`). |
+| **Phase 1: Architecture** | **Platform Software Architect** (`AGENTS.md`) | Authors `design.md` detailing MVI contracts (Android), Hono/SQL RLS schemas (Backend), or Astro SSG layouts (Web). |
+| **Phase 2: Apply** | **Senior Developer** (Platform Pack Skills) | Implements production code and unit/integration tests according to approved contracts; ticks items in `tasks.md`. |
+| **Phase 2: Quality Gate** | **QA Engineer** (Platform Quality & Testing Skills) | Verifies 100% `AC-xx` traceability, runs platform sanity checks, and asserts 0 defects. |
+| **Phase 3: Archive** | **Workflow Orchestrator** (`workflow.py verify`) | Validates quality gates, merges delta specs into `openspec/specs/`, and archives the change. |

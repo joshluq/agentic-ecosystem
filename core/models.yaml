@@ -1,76 +1,83 @@
-# models.yaml — Role-Based Model Routing and FinOps Configuration
-# Establishes token pricing and model tiers aligned with prompt caching and reasoning requirements.
+# models.yaml — Role-Based Model Routing, Native Antigravity Tiers & FinOps Configuration
+# Aligned with Gemini 4 model family and Antigravity subagent / run_workflow semantic tiers.
 
-version: "2.1.0"
+version: "3.0.0"
 
 pricing_per_million:
   frontier_reasoning:
-    input: 5.00
-    cache_read: 1.25
-    output: 15.00
+    input: 4.50
+    cache_read: 1.125
+    output: 14.00
   frontier_coding:
-    input: 3.00
-    cache_read: 0.75
-    output: 12.00
+    input: 1.25
+    cache_read: 0.3125
+    output: 5.00
   mid_reasoning:
     input: 1.00
     cache_read: 0.25
     output: 4.00
   lightweight_flash:
-    input: 0.15
-    cache_read: 0.0375
-    output: 0.60
+    input: 0.10
+    cache_read: 0.025
+    output: 0.40
 
 roles:
   product_owner:
     tier: frontier_reasoning
+    agy_model_tier: "pro"
+    subagent_type: "product-owner"
     preferred_models:
-      - "gemini-3.8-pro"
-      - "claude-3-7-sonnet"
-      - "gpt-4o"
+      - "gemini-4-pro"
+      - "gemini-4-carbon"
     reasoning_effort: "medium"
-    rationale: "Resolves requirement ambiguity, edge cases, and strict Given/When/Then acceptance criteria."
+    rationale: "Resolves requirement ambiguity, business rules (BR-xx), and strict Given/When/Then ACs."
 
   solutions_architect:
     tier: frontier_reasoning
+    agy_model_tier: "pro"
+    subagent_type: "solutions-architect"
     preferred_models:
-      - "gemini-3.8-pro"
-      - "claude-3-7-sonnet"
-      - "o1"
+      - "gemini-4-pro"
+      - "gemini-4-carbon"
     reasoning_effort: "high"
-    rationale: "Macro-architecture and cross-platform contracts. Errors here propagate to all downstream roles."
+    rationale: "Macro-architecture and immutable cross-platform contracts across Mobile, Backend, and Web."
 
   software_architect:
     tier: frontier_reasoning
+    agy_model_tier: "pro"
+    subagent_type: "mobile-architect"
     preferred_models:
-      - "gemini-3.8-pro"
-      - "claude-3-7-sonnet"
+      - "gemini-4-pro"
+      - "gemini-4-carbon"
     reasoning_effort: "high"
-    rationale: "Defines immutable state models, sealed action hierarchies, and UDF boundaries."
+    rationale: "Defines immutable state models, RLS/DTO schemas, and strict module boundaries."
 
   senior_developer:
     tier: frontier_coding
+    agy_model_tier: "flash"
+    subagent_type: "senior-android-developer"
     preferred_models:
-      - "gemini-3.8-flash"
-      - "claude-3-7-sonnet"
-      - "deepseek-coder"
-    reasoning_effort: "low"
-    rationale: "Translates strict architectural specifications into idiomatic production code and unit tests."
+      - "gemini-4-flash"
+      - "gemini-4-carbon"
+    reasoning_effort: "medium"
+    rationale: "Translates approved COMP-SPEC contracts into idiomatic production code and unit tests."
 
   qa_testing_engineer:
     tier: mid_reasoning
+    agy_model_tier: "flash"
+    subagent_type: "android-qa-engineer"
     preferred_models:
-      - "gemini-3.8-flash"
-      - "claude-3-5-sonnet"
-      - "gemini-3.8-pro"
+      - "gemini-4-flash"
+      - "gemini-4-pro"
     reasoning_effort: "medium"
-    rationale: "Evaluates 100% acceptance criteria coverage, UI semantics tree, and failure root cause targeting."
+    rationale: "Independently verifies 100% AC-xx coverage, UI/RLS invariants, and deterministic defect routing."
 
   workers:
     tier: lightweight_flash
+    agy_model_tier: "flash_lite"
+    subagent_type: "research"
     preferred_models:
-      - "gemini-3.8-flash"
-      - "gpt-4o-mini"
-      - "claude-3-5-haiku"
-    reasoning_effort: "none"
-    rationale: "High-volume repetitive tasks: test scaffolding, lint triage, logcat triage, Jira comments, and formatting."
+      - "gemini-4-flash-lite"
+      - "gemini-4-flash"
+    reasoning_effort: "low"
+    rationale: "High-fan-out parallel tasks: skill/file audits, test scaffolding, lint/logcat triage, and formatting."

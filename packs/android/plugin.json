@@ -1,5 +1,11 @@
 {
   "name": "ecosystem-pack-android",
-  "version": "2.1.0",
-  "description": "Android discipline pack for Antigravity: Jetpack Compose, Kotlin, FoundationKit MVI, Gradle verification, and device triage."
+  "displayName": "Agentic Ecosystem — Android Pack",
+  "version": "3.0.0",
+  "description": "Android discipline pack for Antigravity: Jetpack Compose 4-Layer UI, FoundationKit MVI, least-privilege subagents, and Gradle/Turbine verification.",
+  "suggestedPrompts": [
+    "Refina KILOMENOS-10 siguiendo el ciclo SDD Stage 1 para Android",
+    "Ejecuta una auditoría de salud y pureza de dominio con /ecosystem-optimizer",
+    "Diagnostica un crash de Compose o ANR usando /fix-bug"
+  ]
 }

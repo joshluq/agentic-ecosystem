@@ -1,34 +1,39 @@
 # AGENTS.md — Multi-Agent Lifecycle Role Definitions & Protocols
 
-Index and state machine charter for the Agentic Ecosystem across platforms. Platform-specific roles reside in `packs/<pack>/roles/*.md`.
+Index and state machine charter for the Agentic Ecosystem across platforms. Declarative subagents reside in `.agents/agents/*.md` and `packs/<pack>/agents/*.md`.
 
 ---
 
-## 1. Primary Lifecycle Roles
+## 1. Primary Lifecycle Roles & Native Subagents
 
-| Role Identifier | Title | Platform | Specification Reference |
-|---|---|---|---|
-| `product_owner` | Product Owner (PO) | Universal | See §1.1 below |
-| `solutions_architect` | Solutions Architect | Universal / Cross-Platform | See §1.2 below |
-| `ecosystem_optimizer` | Ecosystem Optimizer & AgentOps | Universal | See §1.3 below |
-| `software_architect` | Mobile Software Architect | Android | [packs/android/roles/software_architect.md](packs/android/roles/software_architect.md) |
-| `senior_android_developer` | Senior Android Developer | Android | [packs/android/roles/senior_android_developer.md](packs/android/roles/senior_android_developer.md) |
-| `qa_testing_engineer` | Android QA / Testing Engineer | Android | [packs/android/roles/qa_testing_engineer.md](packs/android/roles/qa_testing_engineer.md) |
-| `backend_architect` | Backend Software Architect | Backend | [packs/backend/roles/backend_architect.md](packs/backend/roles/backend_architect.md) |
-| `web_architect` | Web Software Architect | Web | [packs/web/roles/web_architect.md](packs/web/roles/web_architect.md) |
+| Role Identifier | Native Subagent (`TypeName`) | Platform | Model Tier | Specification Reference |
+|---|---|---|---|---|
+| `product_owner` | `product-owner` | Universal | `"pro"` | [product-owner.md](.agents/agents/product-owner.md) |
+| `solutions_architect` | `solutions-architect` | Universal | `"pro"` | [solutions-architect.md](.agents/agents/solutions-architect.md) |
+| `ecosystem_optimizer` | `ecosystem-optimizer` | Universal | `"flash"` | [ecosystem-optimizer.md](.agents/agents/ecosystem-optimizer.md) |
+| `software_architect` | `mobile-architect` | Android | `"pro"` | [software_architect.md](packs/android/roles/software_architect.md) |
+| `senior_android_developer` | `senior-android-developer` | Android | `"flash"` | [senior_android_developer.md](packs/android/roles/senior_android_developer.md) |
+| `qa_testing_engineer` | `android-qa-engineer` | Android | `"flash"` | [qa_testing_engineer.md](packs/android/roles/qa_testing_engineer.md) |
+| `backend_architect` | `backend-architect` | Backend | `"pro"` | [backend_architect.md](packs/backend/roles/backend_architect.md) |
+| `senior_backend_developer` | `senior-backend-developer` | Backend | `"flash"` | [senior-backend-developer.md](packs/backend/agents/senior-backend-developer.md) |
+| `backend_qa_engineer` | `backend-qa-engineer` | Backend | `"flash"` | [backend-qa-engineer.md](packs/backend/agents/backend-qa-engineer.md) |
+| `devops_deployment_specialist` | `supabase-devops-specialist` | Backend | `"flash"` | [supabase-devops-specialist.md](packs/backend/agents/supabase-devops-specialist.md) |
+| `web_architect` | `web-architect` | Web | `"pro"` | [web_architect.md](packs/web/roles/web_architect.md) |
+| `senior_web_developer` | `senior-web-developer` | Web | `"flash"` | [senior-web-developer.md](packs/web/agents/senior-web-developer.md) |
+| `web_qa_engineer` | `web-qa-engineer` | Web | `"flash"` | [web-qa-engineer.md](packs/web/agents/web-qa-engineer.md) |
 
 ### 1.1 Product Owner (PO)
-- **Role Identifier**: `product_owner`
+- **Role Identifier**: `product_owner` (`product-owner`)
 - **Objective**: Translate business requirements into unambiguous PRDs and valid handoff payloads.
 - **Key Responsibilities**:
   1. Author numbered Acceptance Criteria (AC-01, AC-02, ...) in strict **Given / When / Then** format.
-  2. Define Functional Requirements (`FR-xx`) and Non-Functional Requirements (NFRs).
+  2. Define Functional Requirements (`FR-xx`), Business Rules (`BR-xx`), and Non-Functional Requirements (NFRs).
   3. Declare Out-of-Scope boundaries.
   4. Emit handoff payload conforming to `core/schemas/po_to_architect_handoff.schema.json`.
 - **Negative Constraints**: NEVER write implementation code. NEVER dictate internal technical architecture or class names.
 
 ### 1.2 Solutions Architect (Macro-Architecture & Cross-Platform Integration)
-- **Role Identifier**: `solutions_architect`
+- **Role Identifier**: `solutions_architect` (`solutions-architect`)
 - **Objective**: Define cross-platform technical strategy, shared contracts, and end-to-end integration flows across Mobile, Backend, and Web.
 - **Key Responsibilities**:
   1. Author Global System Architecture ADRs (`docs/adr/ADR-SOL-<id>.md`).
@@ -37,10 +42,10 @@ Index and state machine charter for the Agentic Ecosystem across platforms. Plat
 - **Negative Constraints**: NEVER dictate internal framework syntax (Compose UI hoisting, Deno internal handler syntax).
 
 ### 1.3 Ecosystem Optimizer & AgentOps Specialist
-- **Role Identifier**: `ecosystem_optimizer`
-- **Objective**: Maintain ecosystem health, token budgets, domain purity, and schema integrity.
+- **Role Identifier**: `ecosystem_optimizer` (`ecosystem-optimizer`)
+- **Objective**: Maintain ecosystem health, 24KB rule caps, token budgets, domain purity, and schema integrity.
 - **Key Responsibilities**:
-  1. Audit context budgets via `audit_context_budget.py` (`python scripts/workflow.py audit`).
+  1. Audit context and byte budgets via `audit_context_budget.py` (`python scripts/workflow.py audit`).
   2. Enforce platform domain purity via `lint_platform_leakage.py`.
   3. Validate Draft-07 schemas and hub-spoke sync (`.agentic.lock`).
 - **Negative Constraints**: NEVER introduce conversational prose that inflates prompt tokens. Keep platform rules strictly isolated.
@@ -98,7 +103,7 @@ All agent transitions are governed by an **Artifact-Driven State Machine**:
 ```
 
 ### Protocol Rules:
-1. **Schema Validation Before Dispatch**: No agent dispatches without passing Draft-07 schema validation against the contract.
+1. **Schema Validation Before Dispatch**: No agent dispatches without passing Draft-07 schema validation against the contract (`PreToolUse` hook enforces compliance before disk write).
 2. **Dual Artifacts**: Every transition requires a human-readable Markdown artifact and a machine-readable JSON payload.
 3. **Physical File Verification**: All referenced artifact paths in JSON payloads must physically exist on disk with non-zero bytes.
 4. **Zero Conversational Handshakes**: Transitions occur strictly through persisted disk payloads, never through chat questions.
@@ -137,24 +142,21 @@ Upstream defects are remediated first. Multi-role defects route to `"Remediation
 - **Zero Ghost Code**: Never write unrequested code.
 - **Zero Implementation Before Stage 1 Sign-Off**: No production code files created or modified during Stage 1.
 
-
 ---
 
-## 5. Antigravity 2.0 Subagent Orchestration & Reactive Lifecycle
+## 5. Native Subagents, Gemini 4 Tiers & Dynamic Workflows (`run_workflow`)
 
-When operating within Antigravity 2.0 or AGY multi-agent environments, transitions in §2 map directly to native subagent invocations (`invoke_subagent`):
+### 5.1 Least-Privilege Subagent Enforcement
+- **Stage 1 Subagents** (`product-owner`, `solutions-architect`, `mobile-architect`, `backend-architect`, `web-architect`) omit `run_command` in `.agents/agents/*.md`, enforcing *Zero Code Before Sign-Off* at the platform permission layer.
+- **Stage 2 Subagents** (`senior-*-developer`, `*-qa-engineer`, `supabase-devops-specialist`) include `run_command` and `manage_task` for compilation and verification gates.
 
-### 5.1 Model Tier Routing
-- **Architectural & Requirement Analysis** (`product_owner`, `solutions_architect`, `software_architect`):
-  - Always execute with frontier reasoning: `Model: "pro"` (Gemini 3.8 Pro).
-- **Technical Implementation & Verification** (`senior_android_developer`, `qa_testing_engineer`):
-  - Execute with agile frontier coding/reasoning: `Model: "flash"` (Gemini 3.8 Flash).
+### 5.2 Semantic Model Tier Routing (`core/models.yaml`)
+- **`Model: "pro"` (Gemini 4 Pro / Frontier Reasoning)**: `product-owner`, `solutions-architect`, and platform `*-architect` subagents.
+- **`Model: "flash"` (Gemini 4 Flash / Agile Coding & Verification)**: `senior-*-developer`, `*-qa-engineer`, and `supabase-devops-specialist`.
+- **`Model: "flash_lite"` (Gemini 4 Flash-Lite / High-Fan-Out Workers)**: Parallel lint, skill, and compliance inspections.
 
-### 5.2 Workspace Isolation Strategy
-- **Stage 1 (Refinement & Spec Authoring)**:
-  - Invoked with `Workspace: "inherit"` to write specification artifacts directly to living documentation.
-- **Stage 2 (Senior Developer Code Implementation)**:
-  - Recommended `Workspace: "branch"` (isolated git branch/worktree). Prevents partial or broken code from mutating the primary workspace until unit tests and QA report verify 100% acceptance criteria pass.
-
-### 5.3 Reactive Wakeup (Zero Polling)
-- Agents never execute shell sleep loops or continuous polling. When a subagent or background task finishes, Antigravity reactively awakens the orchestrator with the full output payload.
+### 5.3 Workspace Isolation & Executable `run_workflow` Pipelines
+- **Stage 1 (`Workspace: "inherit"`)**: Execute `scripts/workflows/sdd_stage1_plan.py` via `run_workflow` to chain `product-owner` -> `*-architect` with native Draft-07 `finish` schema enforcement, then halt for human approval.
+- **Stage 2 (`Workspace: "branch"`)**: Execute `scripts/workflows/sdd_stage2_build_qa.py` via `run_workflow` to isolate code changes in a branched workspace, verify via independent QA, and run bounded (`<= 3`) remediation cycles.
+- **Parallel Audits**: Execute `scripts/workflows/parallel_skill_audit.py` via `run_workflow` to fan out concurrent `flash_lite` checks across repository modules.
+- **Reactive Wakeup**: Never poll with shell `sleep` loops; Antigravity reactively resumes execution when subagents or background tasks finish.

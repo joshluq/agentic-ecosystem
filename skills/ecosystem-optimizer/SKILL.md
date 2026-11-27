@@ -78,6 +78,10 @@ Verify that a spoke repository is updated with canonical schemas and shared tool
 python skills/ecosystem-optimizer/scripts/validate_spokes_sync.py --hub . --spoke ../KmSafe
 ```
 
+### 2.5 Parallel `flash_lite` Skill Audit (`run_workflow`)
+Fan out concurrent semantic checks across every `SKILL.md` in the repository using Antigravity's `run_workflow` tool:
+- `ScriptPath`: `scripts/workflows/parallel_skill_audit.py` (`model="flash_lite"`, `type_name="research"`).
+
 ---
 
 ## 3. Workflow Integration

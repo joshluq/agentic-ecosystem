@@ -151,30 +151,52 @@ def install_ecosystem(target_dir: Path, mode: str = 'both', profile: str = 'andr
 
     installed_files = []
 
-    # 1. Install Skills (.agents/skills and .gemini/antigravity/skills)
+    # 1. Install Skills (.agents/skills) and Conditional Pack Rules (.agents/rules)
     if mode in ('antigravity', 'both'):
-        skills_dst = target_dir / '.gemini' / 'antigravity' / 'skills'
         agents_skills_dst = target_dir / '.agents' / 'skills'
         skills_src = source_root / 'skills'
         if not skills_src.is_dir():
             skills_src = source_root / '.agents' / 'skills'
-            if not skills_src.is_dir():
-                skills_src = source_root / '.gemini' / 'antigravity' / 'skills'
         print(f"\n[1] Installing filtered skills for pack '{effective_pack}'...")
         if skills_src.is_dir():
-            # Standard Antigravity workspace path
             agents_skills_dst.mkdir(parents=True, exist_ok=True)
             copy_dir(skills_src, agents_skills_dst, overwrite, filter_names=allowed_skills)
-            # Legacy/fallback path
-            copy_dir(skills_src, skills_dst, overwrite, filter_names=allowed_skills)
         if agents_skills_dst.is_dir():
             installed = [p.name for p in agents_skills_dst.iterdir() if p.is_dir()]
             print(f"    -> Installed {len(installed)} skills in .agents/skills: {', '.join(sorted(installed))}")
-        elif skills_dst.is_dir():
-            installed = [p.name for p in skills_dst.iterdir() if p.is_dir()]
-            print(f"    -> Installed {len(installed)} skills in .gemini/antigravity/skills: {', '.join(sorted(installed))}")
         else:
             print("    -> No skills installed.")
+
+        # Clean up legacy duplicate .gemini/antigravity/skills directory if present
+        legacy_skills_dst = target_dir / '.gemini' / 'antigravity' / 'skills'
+        if overwrite and legacy_skills_dst.is_dir():
+            shutil.rmtree(legacy_skills_dst, ignore_errors=True)
+            print("    -> Removed deprecated duplicate .gemini/antigravity/skills directory.")
+
+        # Install conditional pack rules (.agents/rules/*.md)
+        if pack_dir.is_dir() and (pack_dir / 'rules').is_dir():
+            rules_dst = target_dir / '.agents' / 'rules'
+            rules_dst.mkdir(parents=True, exist_ok=True)
+            copy_dir(pack_dir / 'rules', rules_dst, overwrite)
+            installed_rules = [p.name for p in rules_dst.glob('*.md')]
+            print(f"    -> Installed {len(installed_rules)} conditional glob rule(s) in .agents/rules: {', '.join(sorted(installed_rules))}")
+
+        # Install declarative least-privilege subagents (.agents/agents/*.md)
+        agents_dst_dir = target_dir / '.agents' / 'agents'
+        agents_dst_dir.mkdir(parents=True, exist_ok=True)
+        hub_agents_src = source_root / '.agents' / 'agents'
+        if hub_agents_src.is_dir():
+            copy_dir(hub_agents_src, agents_dst_dir, overwrite)
+        if effective_pack == 'all':
+            for p_name in ('android', 'backend', 'web'):
+                p_agents = source_root / 'packs' / p_name / 'agents'
+                if p_agents.is_dir():
+                    copy_dir(p_agents, agents_dst_dir, overwrite)
+        elif pack_dir.is_dir() and (pack_dir / 'agents').is_dir():
+            copy_dir(pack_dir / 'agents', agents_dst_dir, overwrite)
+        installed_subagents = [p.stem for p in agents_dst_dir.glob('*.md')]
+        if installed_subagents:
+            print(f"    -> Installed {len(installed_subagents)} declarative subagent(s) in .agents/agents: {', '.join(sorted(installed_subagents))}")
 
     # 2. Install SDD Contracts, Schemas, Templates & OpenSpec
     if mode in ('standalone', 'both'):

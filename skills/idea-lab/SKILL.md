@@ -1,6 +1,6 @@
 ---
 name: idea-lab
-description: Product incubator, competitive benchmarking, and value hypothesis generator. Analyzes user psychology and domain benchmarks, references industry-leading patterns, and scores feature opportunities via the ICE/RICE framework before code is written.
+description: Pre-backlog product incubator for divergent ideation, user friction discovery, and competitive benchmarking scored via ICE/RICE before ticket creation. Do not use for writing Gherkin acceptance criteria or refining active Jira tickets.
 ---
 
 # Idea Lab — Product Incubator & Competitive Benchmarking

@@ -55,5 +55,7 @@ Enforce deterministic ViewModel lifecycle scoping under Navigation 3:
 - **Stability & Immutability**: Use `@Immutable` data classes and persistent collections (`ImmutableList`).
 - **Deferred State Reads**: Defer high-frequency updates using lambda modifiers (`Modifier.offset { ... }`).
 - **Stable Keys**: Always key `LazyColumn` / `LazyRow` items (`key = { it.id }`).
-- **Verification Gate**: Must assemble cleanly via `./gradlew :app:assembleDevDebug`.
+- **Verification Gate**:
+  1. Render `@Preview` functions visually via the **`compose-preview`** sidecar (`android preview render`) after creating or modifying `FeatureScreen.kt` to inspect theming, dark mode, and `>= 48dp` targets.
+  2. Assemble cleanly via `./gradlew :app:assembleDevDebug`.
 

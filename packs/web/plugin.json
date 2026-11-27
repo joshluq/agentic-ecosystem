@@ -1,5 +1,11 @@
 {
   "name": "ecosystem-pack-web",
-  "version": "2.1.0",
-  "description": "Web discipline pack for Antigravity: Astro SSG, Tailwind CSS, Lighthouse SEO, WCAG 2.1 AA accessibility, and legal compliance."
+  "displayName": "Agentic Ecosystem — Web Pack",
+  "version": "3.0.0",
+  "description": "Web discipline pack for Antigravity: Astro SSG, Tailwind CSS, Core Web Vitals (INP/LCP/CLS), WCAG 2.1 AA accessibility, and GDPR/Play Store compliance.",
+  "suggestedPrompts": [
+    "Audita el portal legal y la ruta /eliminar-cuenta con /legal-compliance-audit",
+    "Optimiza el portal estático Astro para alcanzar 100/100 en Lighthouse",
+    "Refina una nueva página estática siguiendo el flujo SDD Stage 1"
+  ]
 }

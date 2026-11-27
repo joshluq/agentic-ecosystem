@@ -1,75 +1,57 @@
 ---
 name: legal-compliance-audit
-description: Audits mobile and web legal compliance (Terms and Conditions, Privacy Policy, GDPR/RGPD, App Store & Google Play requirements, data retention, account deletion).
+description: Audits mobile and web legal compliance (Terms and Conditions, Privacy Policy, GDPR/RGPD, App Store & Google Play account deletion requirements, and Astro legal content collections).
 ---
 
 # Legal & Regulatory Compliance Audit
 
-Skill specialized in regulatory auditing and compliance for **mobile apps and accompanying static web portals** (Terms & Conditions, Privacy Policy, Cookie Policy).
+Audits regulatory compliance across **mobile apps (`KmSafe`) and static web portals (`kilomenos-web`)**, covering Terms & Conditions, Privacy Policy, GDPR/RGPD, and mandatory store account-deletion flows.
 
 ---
 
 ## 1. Google Play & App Store Mandatory Compliance Checklist
 
-### 1.1 Privacy Policy (`/privacy` or `/politica-privacidad`)
-- [ ] Explicit identity of the Data Controller (company/developer name, official contact email).
-- [ ] Explicit enumeration of data collected:
-  - Account info: Email, user ID.
-  - Vehicle data: Plate numbers, contract start/end dates, mileage limits.
-  - Telemetry & Location: Bluetooth sensor data, background location (if enabled for auto-tracking).
-- [ ] Legal basis under GDPR (Consent, Contract fulfillment, Legitimate interest).
-- [ ] Data retention periods (e.g. data preserved during active subscription + 5 years for legal/tax accounting).
-- [ ] Third-party processors list: Supabase (Hosting/DB), Google Play Services (Auth/In-app purchase).
+### 1.1 Privacy Policy (`/legal/politica-de-privacidad`)
+- [ ] Explicit Data Controller identity (legal entity/developer name, contact email).
+- [ ] Complete inventory of personal and device data processed:
+  - Account identity: Email, user UUID.
+  - Vehicle & contract records: Plate numbers, contract dates, mileage allowances.
+  - Optional telemetry: Bluetooth/trip sensor data (explicit opt-in purpose).
+- [ ] GDPR legal basis per processing activity (Consent, Contract performance, Legitimate interest).
+- [ ] Explicit retention schedule (active account duration + statutory tax/legal period).
+- [ ] Sub-processors disclosed: Supabase (EU DB/Auth hosting), Google Play / Firebase (Billing & FCM push).
 
-### 1.2 Account & Data Deletion Requirement (Play Store Rule)
-- [ ] A dedicated public web URL MUST exist allowing users to request account and data deletion without having to open the app.
-- [ ] Clear SLA for deletion (e.g. within 30 days).
+### 1.2 Public Account & Data Deletion Portal (`/eliminar-cuenta`)
+- [ ] Dedicated public URL reachable **without installing or opening the mobile app** (mandatory Google Play Data Safety rule).
+- [ ] Step-by-step deletion request mechanism, scope of purged vs. legally retained records, and maximum SLA ($\le 30$ days).
+- [ ] Paired in-app deletion action inside Android account settings.
 
-### 1.3 Terms and Conditions (`/terms` or `/terminos-y-condiciones`)
-- [ ] Limitation of liability regarding vehicle mileage tracking accuracy (app is an informational tool, leasing contract rules supersede).
-- [ ] Subscription, pricing, and cancellation policy.
-- [ ] Intellectual property rights.
-- [ ] Governing law and dispute resolution jurisdiction.
+### 1.3 Terms and Conditions (`/legal/terminos-y-condiciones`)
+- [ ] Informational nature disclaimer (leasing provider contract terms prevail for final billing).
+- [ ] Freemium/Premium subscription tiers, renewal, trial, and Google Play cancellation rules.
+- [ ] Governing law and consumer jurisdiction.
 
 ---
 
-## 2. Standard Semantic HTML Structure
+## 2. Astro Content Collection & Semantic Layout Standard (`kilomenos-web`)
 
-```html
-<!DOCTYPE html>
-<html lang="es">
-<head>
-  <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Términos y Condiciones - KiloMenos</title>
-  <meta name="description" content="Términos y Condiciones del servicio KiloMenos.">
-  <link rel="stylesheet" href="styles.css">
-</head>
-<body>
-  <header class="legal-header">
-    <div class="container">
-      <h1>KiloMenos</h1>
-      <p class="updated-at">Última actualización: 22 de Septiembre de 2026</p>
-    </div>
-  </header>
+Author legal texts as typed Markdown entries in `src/content/legal/*.md` rendered by a zero-JS semantic Astro layout:
 
-  <main class="container legal-content">
-    <section>
-      <h2>1. Información General y Titularidad</h2>
-      <p>El presente documento regula el uso de la aplicación móvil KiloMenos...</p>
-    </section>
+```markdown
+---
+title: "Política de Privacidad y Supresión de Datos"
+effectiveDate: "2026-11-26"
+version: "2.1"
+lang: "es"
+description: "Tratamiento de datos personales RGPD y canal público de borrado de cuenta en KiloMenos."
+---
 
-    <section>
-      <h2>2. Política de Supresión de Datos</h2>
-      <p>Para solicitar el borrado integral de su cuenta y registros de kilometraje, envíe un correo a <a href="mailto:soporte@kilomenos.es">soporte@kilomenos.es</a> o utilice nuestro formulario web.</p>
-    </section>
-  </main>
+## 1. Responsable del Tratamiento
+El responsable del tratamiento de los datos vinculados a **KiloMenos** es...
 
-  <footer class="legal-footer">
-    <div class="container">
-      <p>&copy; 2026 KiloMenos. Todos los derechos reservados.</p>
-    </div>
-  </footer>
-</body>
-</html>
+## 2. Derecho de Supresión y Borrado de Cuenta
+Puede solicitar la eliminación integral de su cuenta y registros de kilometraje desde
+Ajustes en la app o sin iniciar sesión en [Eliminar Cuenta](/eliminar-cuenta) (plazo máximo: 30 días).
 ```
+
+- **Accessibility & SEO Gates**: Render inside semantic `<header>`, `<main>`, `<article>`, and `<footer>` landmarks with `<html lang="es">`, sequential headings (`h1` -> `h2`), contrast $\ge 4.5:1$, and zero third-party tracking scripts.
