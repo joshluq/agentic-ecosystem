@@ -187,6 +187,27 @@
         "estimated_cost_usd": { "type": "number", "minimum": 0 }
       },
       "additionalProperties": false
+    },
+    "security_review": {
+      "type": "object",
+      "description": "Optional AppSec and diff review gate output from security-code-reviewer.",
+      "required": ["status", "reviewer"],
+      "properties": {
+        "status": { "type": "string", "enum": ["PASS", "FAIL", "SKIPPED"] },
+        "reviewer": { "type": "string", "minLength": 1 },
+        "findings_count": { "type": "integer", "minimum": 0 },
+        "summary": { "type": "string" }
+      },
+      "additionalProperties": false
+    },
+    "swarm_metadata": {
+      "type": "object",
+      "description": "Optional /swarm parallel execution metadata for cross-platform Stage 2.",
+      "properties": {
+        "worktree_branch": { "type": "string" },
+        "swarm_worker_id": { "type": "string" }
+      },
+      "additionalProperties": false
     }
   },
   "additionalProperties": false

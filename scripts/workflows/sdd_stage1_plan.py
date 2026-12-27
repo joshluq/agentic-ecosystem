@@ -62,7 +62,7 @@ phase("Stage 1B — Platform Architecture & Contracts")
 arch_handoff = await agent(
     prompt=(
         f"Design the {profile.upper()} architecture for '{change_id}'.\n"
-        f"Validated PO Handoff:\n{json.dumps(po_handoff, indent=2)}\n\n"
+        f"Read the validated PO artifacts on disk: `handoffs/po_to_architect_{change_id}.json` and `{po_handoff.get('prd_path')}`.\n\n"
         f"1. Author `docs/adr/ADR-{change_id}.md`, `docs/specs/COMP-SPEC-{change_id}.md`, and `openspec/changes/{change_id}/design.md`.\n"
         f"2. Do NOT create or edit production code files (Stage 1 Zero Code rule).\n"
         f"3. Write `handoffs/architect_to_dev_{change_id}.json` and return that exact JSON payload via `finish`."

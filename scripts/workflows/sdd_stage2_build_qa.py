@@ -66,7 +66,7 @@ for cycle in range(max_cycles):
     qa_verdict = await agent(
         prompt=(
             f"Independently verify '{change_id}' for platform '{profile}' (remediation_cycle={cycle}).\n"
-            f"Dev Handoff:\n{json.dumps(dev_handoff, indent=2)}\n\n"
+            f"Read `handoffs/dev_to_qa_{change_id}.json` and `openspec/changes/{change_id}/design.md`.\n\n"
             f"1. Verify 100% PRD `AC-xx` coverage and platform sanity checks without editing production code.\n"
             f"2. Write `docs/qa/QA-REPORT-{change_id}.md` and `handoffs/qa_verdict_{change_id}.json`.\n"
             f"3. Return the validated `qa_verdict` JSON object via `finish`."
@@ -93,6 +93,9 @@ for cycle in range(max_cycles):
         log("Upstream PO/Architect defect detected; halting Dev-QA loop per Precedence Hierarchy.")
         break
 
-    remediation_context = f"Remediate QA issues from cycle {cycle}:\n{json.dumps(issues, indent=2)}"
+    remediation_context = (
+        f"Remediate QA issues from cycle {cycle} by reading `handoffs/qa_verdict_{change_id}.json` "
+        f"and `docs/qa/QA-REPORT-{change_id}.md` ({len(issues)} issue(s) reported)."
+    )
 
 print(json.dumps(final_verdict or {"status": "ESCALATION_HALT"}, indent=2))

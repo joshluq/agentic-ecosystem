@@ -10,6 +10,7 @@ Index and state machine charter for the Agentic Ecosystem across platforms. Decl
 |---|---|---|---|---|
 | `product_owner` | `product-owner` | Universal | `"pro"` | [product-owner.md](.agents/agents/product-owner.md) |
 | `solutions_architect` | `solutions-architect` | Universal | `"pro"` | [solutions-architect.md](.agents/agents/solutions-architect.md) |
+| `security_code_reviewer` | `security-code-reviewer` | Universal | `"pro"` | [security-code-reviewer.md](.agents/agents/security-code-reviewer.md) |
 | `ecosystem_optimizer` | `ecosystem-optimizer` | Universal | `"flash"` | [ecosystem-optimizer.md](.agents/agents/ecosystem-optimizer.md) |
 | `software_architect` | `mobile-architect` | Android | `"pro"` | [software_architect.md](packs/android/roles/software_architect.md) |
 | `senior_android_developer` | `senior-android-developer` | Android | `"flash"` | [senior_android_developer.md](packs/android/roles/senior_android_developer.md) |
@@ -151,12 +152,19 @@ Upstream defects are remediated first. Multi-role defects route to `"Remediation
 - **Stage 2 Subagents** (`senior-*-developer`, `*-qa-engineer`, `supabase-devops-specialist`) include `run_command` and `manage_task` for compilation and verification gates.
 
 ### 5.2 Semantic Model Tier Routing (`core/models.yaml`)
-- **`Model: "pro"` (Gemini 4 Pro / Frontier Reasoning)**: `product-owner`, `solutions-architect`, and platform `*-architect` subagents.
-- **`Model: "flash"` (Gemini 4 Flash / Agile Coding & Verification)**: `senior-*-developer`, `*-qa-engineer`, and `supabase-devops-specialist`.
-- **`Model: "flash_lite"` (Gemini 4 Flash-Lite / High-Fan-Out Workers)**: Parallel lint, skill, and compliance inspections.
+- **`Model: "pro"` (`Gemini Carbon (High)` / `Gemini Neon (Medium)`)**: `product-owner`, `solutions-architect`, and platform `*-architect` subagents.
+- **`Model: "flash"` (`Gemini Helium (High)` / `Orchestrator (Neon)`)**: `senior-*-developer`, `*-qa-engineer`, and `supabase-devops-specialist`.
+- **`Model: "flash_lite"` (`Gemini Helium (Low)`)**: High-fan-out parallel lint, skill, and compliance inspections.
 
 ### 5.3 Workspace Isolation & Executable `run_workflow` Pipelines
 - **Stage 1 (`Workspace: "inherit"`)**: Execute `scripts/workflows/sdd_stage1_plan.py` via `run_workflow` to chain `product-owner` -> `*-architect` with native Draft-07 `finish` schema enforcement, then halt for human approval.
-- **Stage 2 (`Workspace: "branch"`)**: Execute `scripts/workflows/sdd_stage2_build_qa.py` via `run_workflow` to isolate code changes in a branched workspace, verify via independent QA, and run bounded (`<= 3`) remediation cycles.
+- **Stage 2 (`Workspace: "branch"`)**: Execute `scripts/workflows/sdd_stage2_build_qa.py` via `run_workflow` to isolate single-platform code changes in a branched workspace, verify via independent QA, and run bounded (`<= 3`) remediation cycles.
 - **Parallel Audits**: Execute `scripts/workflows/parallel_skill_audit.py` via `run_workflow` to fan out concurrent `flash_lite` checks across repository modules.
 - **Reactive Wakeup**: Never poll with shell `sleep` loops; Antigravity reactively resumes execution when subagents or background tasks finish.
+
+### 5.4 Cross-Platform Stage 2 via Native `/swarm`
+For approved Stage 2 features spanning **multiple platforms simultaneously** (e.g., Android + Backend + Web):
+- **Coordinator & Shared Board**: Use `/swarm` with `swarm_pane` so workers collaborate over the shared message board (zero token burn while `waiting`).
+- **Isolated Worktrees**: Spawn platform implementers (`android-dev`, `backend-dev`, `web-dev`) with `workspace:"share"` (or `"branch"`) and `Gemini Helium (High)` to prevent concurrent edit/build collisions.
+- **Context Forking & Live Model Switching**: Use `fork` from the architect when a worker needs deep design context, and `swarm action:"model"` to switch models mid-flight on quota limits without losing conversation history.
+- **Adversarial QA Gate**: Assign an independent `qa-verifier` on the board to validate `AC-xx` coverage and `qa_verdict_handoff.json` before merging branches.

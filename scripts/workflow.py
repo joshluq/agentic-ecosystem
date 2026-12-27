@@ -211,8 +211,10 @@ def get_model_routing_for_stage(stage: str) -> Dict[str, Any]:
         "role_key": role_key,
         "tier": tier,
         "agy_model_tier": role_info.get("agy_model_tier", "flash"),
+        "agy_native_model": role_info.get("agy_native_model", "Gemini Helium (High)"),
+        "orchestrator_pair": role_info.get("orchestrator_pair"),
         "subagent_type": role_info.get("subagent_type", "self"),
-        "preferred_models": role_info.get("preferred_models", ["gemini-4-pro"]),
+        "preferred_models": role_info.get("preferred_models", ["gemini-4-helium"]),
         "reasoning_effort": role_info.get("reasoning_effort", "medium"),
         "pricing": pricing
     }
@@ -294,6 +296,42 @@ def detect_platform_profile(target_dir: Path) -> str:
     if (target_dir / "astro.config.mjs").is_file():
         return "web"
     return "all"
+
+
+def detect_blast_radius(change_id: str, root_dir: Optional[Path] = None) -> Dict[str, Any]:
+    """Detects impacted platforms from OpenSpec design/handoff and recommends run_workflow vs /swarm."""
+    base = root_dir or ROOT_DIR
+    corpus_parts: List[str] = []
+    for candidate in (
+        base / "openspec" / "changes" / change_id / "design.md",
+        base / "openspec" / "changes" / change_id / "proposal.md",
+        base / "handoffs" / f"architect_to_dev_{change_id}.json",
+    ):
+        if candidate.is_file():
+            corpus_parts.append(candidate.read_text(encoding="utf-8", errors="ignore").lower())
+
+    corpus = "\n".join(corpus_parts)
+    markers = {
+        "android": (".kt", "compose", "viewmodel", "gradle", "foundationkit", "canvaskit", "android"),
+        "backend": ("supabase", "postgres", "rls", "deno", "hono", "edge function", ".sql", "migration"),
+        "web": ("astro", "tailwind", "lighthouse", "wcag", "html", "seo", "astro.config"),
+    }
+    impacted = [
+        platform
+        for platform, tokens in markers.items()
+        if any(tok in corpus for tok in tokens)
+    ]
+    if not impacted:
+        impacted = ["android"]
+
+    is_cross_platform = len(impacted) >= 2
+    return {
+        "change_id": change_id,
+        "impacted_platforms": impacted,
+        "cross_platform": is_cross_platform,
+        "recommended_orchestrator": "/swarm" if is_cross_platform else "run_workflow",
+        "workspace_mode": "share" if is_cross_platform else "branch",
+    }
 
 
 def normalize_feature_id(change_id: str) -> str:
@@ -1153,6 +1191,58 @@ def cmd_workflow_audit(
     return result["overall_status"] != "FAIL"
 
 
+def cmd_workflow_hitl_card(change_id: str, output_path: Optional[str] = None) -> Path:
+    """Generates a self-contained HTML HITL review card for Stage 1 approval."""
+    import html as html_lib
+
+    change_dir = ROOT_DIR / "openspec" / "changes" / change_id
+    proposal_path = change_dir / "proposal.md"
+    design_path = change_dir / "design.md"
+    proposal_text = proposal_path.read_text(encoding="utf-8") if proposal_path.is_file() else "(proposal.md not generated yet)"
+    design_text = design_path.read_text(encoding="utf-8") if design_path.is_file() else "(design.md not generated yet)"
+
+    ac_lines = [line.strip() for line in proposal_text.splitlines() if "AC-" in line][:12]
+    ac_items = "".join(f"<li><code>{html_lib.escape(item)}</code></li>" for item in ac_lines) or "<li>No AC-xx lines found yet.</li>"
+
+    dev_routing = get_model_routing_for_stage("dev")
+    arch_routing = get_model_routing_for_stage("architect")
+    out_file = Path(output_path).resolve() if output_path else (change_dir / "HITL-REVIEW.html")
+    out_file.parent.mkdir(parents=True, exist_ok=True)
+
+    card_html = f"""<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <title>HITL Review — {html_lib.escape(change_id)}</title>
+  <style>
+    body {{ font-family: system-ui, sans-serif; margin: 24px; background: #0f172a; color: #e2e8f0; }}
+    .card {{ max-width: 880px; margin: auto; background: #1e293b; border: 1px solid #334155; border-radius: 12px; padding: 24px; }}
+    .badge {{ display: inline-block; padding: 4px 10px; border-radius: 999px; background: #f59e0b; color: #0f172a; font-weight: 700; font-size: 12px; }}
+    pre {{ background: #0f172a; padding: 12px; border-radius: 8px; overflow-x: auto; font-size: 12px; }}
+    code {{ color: #38bdf8; }}
+  </style>
+</head>
+<body>
+  <div class="card">
+    <span class="badge">STAGE 1 HITL GATE</span>
+    <h1>Change Review: {html_lib.escape(change_id)}</h1>
+    <p><strong>Stage 1 Architect Model:</strong> <code>{html_lib.escape(str(arch_routing.get('agy_native_model')))}</code> |
+       <strong>Stage 2 Dev Model:</strong> <code>{html_lib.escape(str(dev_routing.get('agy_native_model')))}</code></p>
+    <h2>Acceptance Criteria (AC-xx)</h2>
+    <ul>{ac_items}</ul>
+    <h2>Proposal Summary</h2>
+    <pre>{html_lib.escape(proposal_text[:1500])}</pre>
+    <h2>Design Summary</h2>
+    <pre>{html_lib.escape(design_text[:1500])}</pre>
+    <p><strong>Approve Command:</strong> <code>python scripts/workflow.py approve {html_lib.escape(change_id)}</code></p>
+  </div>
+</body>
+</html>
+"""
+    out_file.write_text(card_html, encoding="utf-8")
+    return out_file
+
+
 # ==============================================================================
 # 4. CLI ARGUMENT PARSER
 # ==============================================================================
@@ -1212,6 +1302,15 @@ def build_parser() -> argparse.ArgumentParser:
     p_manifest.add_argument("--profile", default="android", choices=["android", "backend", "web", "all"], help="Platform discipline profile")
     p_manifest.add_argument("--json", action="store_true", help="Output raw JSON manifest")
     p_manifest.add_argument("--prompt", action="store_true", help="Output minimal zero-chatter subagent dispatch prompt")
+
+    # hitl-card
+    p_hitl = subparsers.add_parser("hitl-card", help="Generate an interactive HTML HITL review card for Stage 1 approval.")
+    p_hitl.add_argument("change_id", help="Jira ticket key or custom change ID")
+    p_hitl.add_argument("--output", help="Optional output HTML path (defaults to openspec/changes/<id>/HITL-REVIEW.html)")
+
+    # blast-radius
+    p_blast = subparsers.add_parser("blast-radius", help="Detect impacted platforms and recommend run_workflow vs /swarm.")
+    p_blast.add_argument("change_id", help="Jira ticket key or custom change ID")
 
     return parser
 
@@ -1276,6 +1375,13 @@ def main():
         else:
             manifest = get_stage_context_manifest(args.stage, args.change_id, args.profile)
             print(json.dumps(manifest, indent=2))
+        sys.exit(0)
+    elif args.command == "hitl-card":
+        out = cmd_workflow_hitl_card(args.change_id, args.output)
+        print(f"Generated HITL review card: {out}")
+        sys.exit(0)
+    elif args.command == "blast-radius":
+        print(json.dumps(detect_blast_radius(args.change_id), indent=2))
         sys.exit(0)
 
 

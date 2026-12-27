@@ -830,11 +830,16 @@ Acceptance Criteria:
                     )
                 found_agents.append(md_file.stem)
 
-        self.assertEqual(len(found_agents), 13)
+        self.assertEqual(len(found_agents), 14)
 
         # Validate executable Antigravity run_workflow Python scripts (top-level await)
         wf_dir = PROJECT_ROOT / "scripts" / "workflows"
-        expected_wfs = ["sdd_stage1_plan.py", "sdd_stage2_build_qa.py", "parallel_skill_audit.py"]
+        expected_wfs = [
+            "sdd_stage1_plan.py",
+            "sdd_stage2_build_qa.py",
+            "parallel_skill_audit.py",
+            "scheduled_ecosystem_audit.py",
+        ]
         for wf_name in expected_wfs:
             wf_path = wf_dir / wf_name
             self.assertTrue(wf_path.is_file(), f"Missing workflow script: {wf_path}")

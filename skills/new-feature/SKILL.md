@@ -55,13 +55,21 @@ Upon receiving user approval, resume development:
    - Marks Phase 1 specification tasks as completed in `tasks.md`.
    - Emits and validates `handoffs/dev_to_qa_<ID>.json`.
 3. **Apply Platform-Specific Implementation Rules**:
+   - **Pre-coding API Lookup**: Query **Context7** (`resolve-library-id` -> `query-docs`) for any external SDK/framework APIs (Compose, Navigation 3, Astro, Hono, Supabase) to avoid deprecated patterns.
    - **Android**: Consult `android-staff-engineer-compose`. Implement domain UseCases in `:core:domain`, ViewModel extending `ScreenViewModel`, stateless `Screen` with `CanvasKitTheme`, and update Navigation 3 triad.
    - **Backend**: Consult `supabase-db-triage` and `supabase-edge-functions`. Author atomic SQL migrations with mandatory RLS policies and serverless handlers with JWT & entitlement guards.
    - **Web**: Consult `web-lighthouse-seo` and `legal-compliance-audit`. Author semantic Astro SSG components with zero client JS bloat.
-4. **Developer Verification & Unit Testing**:
+4. **Developer Verification & Security Gate**:
    - **Android**: Run tests with Turbine/MockK (`[Feature]ViewModelTest.kt`, `[UseCase]Test.kt`). Run sanity check.
    - **Backend**: Run TypeScript compilation check (`tsc --noEmit`) and integration tests.
-   - **Web**: Run build check and link integrity.
+   - **Web**: Run build check, link integrity, and **Chrome DevTools** E2E / Core Web Vitals (`LCP`/`INP`/`CLS`) audit.
+   - **Security & Diff Gate**: Dispatch `security-code-reviewer` (`Gemini Neon (High)`) to audit `git diff` for OWASP flaws, secrets, RLS bypasses, and ghost code prior to QA.
+
+### Phase 2B: Cross-Platform Parallel Execution (`/swarm`)
+When an approved feature spans **2+ platforms simultaneously** (e.g., Backend + Android + Web):
+1. Start a `/swarm` session (using `swarm_pane`) and spawn platform workers (`android-dev`, `backend-dev`, `web-dev`) with `workspace:"share"` and `Gemini Helium (High)`.
+2. Use `fork` from the architect session if a worker needs full design context, and `swarm action:"model"` on quota exhaustion instead of killing workers.
+3. Assign an adversarial `qa-verifier` on the shared board to verify `AC-xx` parity across platforms before merging worktrees.
 
 ---
 
@@ -75,4 +83,5 @@ Upon receiving user approval, resume development:
    - Generates `docs/qa/QA-REPORT-<ID>.md` and validated `handoffs/qa_verdict_<ID>.json`.
    - **Consolidates Living Specs & Archives OpenSpec**: Delta specs merged into `openspec/specs/`, change directory moved to `openspec/archive/<ID>/`.
    - Posts completion comment to Jira and transitions ticket to `"Listo"` (`Done`).
+   - **GitHub PR & CI Closure**: Use the **GitHub** plugin (`gh`) to open/update the PR with `AC-xx` traceability and verify GitHub Actions checks before merge.
 

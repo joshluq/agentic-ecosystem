@@ -39,3 +39,6 @@ ehthumbs.db
 .atlassian_config.json
 venv/
 .venv/
+
+# Generated Antigravity Plugin bundles
+dist/

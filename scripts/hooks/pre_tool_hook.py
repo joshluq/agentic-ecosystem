@@ -69,32 +69,70 @@ def _find_schema_file(schema_stem: str, workspace_root: Path) -> Optional[Path]:
     return next((c for c in candidates if c.is_file()), None)
 
 
+SECRET_PATTERNS = [
+    re.compile(r"-----BEGIN (?:RSA |EC |OPENSSH )?PRIVATE KEY-----"),
+    re.compile(r"\bAKIA[0-9A-Z]{16}\b"),
+    re.compile(r"\bghp_[A-Za-z0-9]{36}\b"),
+    re.compile(r"\bsk-[A-Za-z0-9]{32,}\b"),
+]
+
+
+def _reconstruct_candidate_text(tool_name: str, args: dict, target_path: Path) -> Optional[str]:
+    if tool_name == "write_file":
+        if args.get("Append"):
+            existing = target_path.read_text(encoding="utf-8") if target_path.is_file() else ""
+            return existing + args.get("Content", "")
+        return args.get("Content", "")
+
+    if not target_path.is_file():
+        return None
+
+    candidate_text = target_path.read_text(encoding="utf-8")
+    edits = args.get("Edits")
+    if isinstance(edits, list) and edits:
+        for edit_item in edits:
+            if not isinstance(edit_item, dict):
+                continue
+            t_seq = edit_item.get("Target", "")
+            r_seq = edit_item.get("Replacement", "")
+            if t_seq and t_seq in candidate_text:
+                candidate_text = candidate_text.replace(t_seq, r_seq)
+        return candidate_text
+
+    target_seq = args.get("Target", "")
+    replacement_seq = args.get("Replacement", "")
+    if not target_seq or target_seq not in candidate_text:
+        return None
+    return candidate_text.replace(target_seq, replacement_seq)
+
+
+def _has_secret_leak(target_path: Path, candidate_text: str) -> Optional[str]:
+    parts_lower = [pt.lower() for pt in target_path.parts]
+    if any(skip in parts_lower for skip in ("tests", "docs")) or target_path.name.endswith(".schema.json"):
+        return None
+    for pat in SECRET_PATTERNS:
+        if pat.search(candidate_text):
+            return f"[Security Guard] Potential hardcoded secret detected before writing '{target_path.name}'."
+    return None
+
+
 def validate_handoff_write(tool_name: str, args: dict, workspace_root: Path) -> dict:
     target_path_str = args.get("Path", "")
     if not target_path_str or tool_name not in ("write_file", "edit_file"):
         return {"decision": "allow"}
 
     target_path = Path(target_path_str)
+    candidate_text = _reconstruct_candidate_text(tool_name, args, target_path)
+    if candidate_text is None:
+        return {"decision": "allow"}
+
+    secret_err = _has_secret_leak(target_path, candidate_text)
+    if secret_err:
+        return {"decision": "deny", "reason": secret_err}
+
     parts_lower = [pt.lower() for pt in target_path.parts]
     if "handoffs" not in parts_lower or target_path.suffix.lower() != ".json":
         return {"decision": "allow"}
-
-    # Reconstruct candidate content before disk write
-    if tool_name == "write_file":
-        if args.get("Append"):
-            existing = target_path.read_text(encoding="utf-8") if target_path.is_file() else ""
-            candidate_text = existing + args.get("Content", "")
-        else:
-            candidate_text = args.get("Content", "")
-    else:  # edit_file
-        if not target_path.is_file():
-            return {"decision": "allow"}
-        existing = target_path.read_text(encoding="utf-8")
-        target_seq = args.get("Target", "")
-        replacement_seq = args.get("Replacement", "")
-        if not target_seq or target_seq not in existing:
-            return {"decision": "allow"}
-        candidate_text = existing.replace(target_seq, replacement_seq)
 
     try:
         payload = json.loads(candidate_text)
